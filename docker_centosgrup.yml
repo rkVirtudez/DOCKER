@@ -1,0 +1,59 @@
+---
+- name: Install Docker on CentOS nodes
+  hosts: centos
+  become: yes
+
+  vars:
+    docker_user: "{{ ansible_user }}"  # Automatically uses the user running Ansible
+
+  tasks:
+    - name: Ensure required packages are installed
+      ansible.builtin.yum:
+        name:
+          - yum-utils
+          - device-mapper-persistent-data
+          - lvm2
+        state: present
+
+    - name: Add Docker CE repository
+      ansible.builtin.command:
+        cmd: yum-config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
+      args:
+        creates: /etc/yum.repos.d/docker-ce.repo
+
+    - name: Install Docker Engine
+      ansible.builtin.yum:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+        state: present
+        update_cache: yes
+
+    - name: Install Docker SDK for Python
+      ansible.builtin.pip:
+        name: docker
+        state: present
+
+    - name: Ensure Docker service is started and enabled on boot
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Ensure Docker group exists
+      ansible.builtin.group:
+        name: docker
+        state: present
+
+    - name: Add current user to the Docker group
+      ansible.builtin.user:
+        name: "{{ docker_user }}"
+        groups: docker
+        append: yes
+
+    - name: Print a reminder message
+      ansible.builtin.debug:
+        msg: >
+          User '{{ docker_user }}' added to Docker group.
+          You may need to log out and log back in for the group change to take effect.
